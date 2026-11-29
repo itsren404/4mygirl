@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Uma rosa para ti</title>
+<style>
+:root{--night:#12040a;--ink:#f6d9de;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{background:var(--night);scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--night);color:var(--ink)}
+.track{height:750vh}
+.stage{position:fixed;inset:0;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,#2a0612 0%,#12040a 65%)}
+#fx,#art{position:absolute;inset:0;width:100%;height:100%}
+#art{overflow:visible}
+.end{position:absolute;left:0;right:0;top:calc(8vh + env(safe-area-inset-top,0px));margin:0;padding:0 1.5rem;text-align:center;font-family:'Iowan Old Style','Palatino Linotype','Book Antiqua',Georgia,serif;font-style:italic;font-size:clamp(1.7rem,4.2vw,2.8rem);line-height:1.2;color:#ffd5df;opacity:0}
+</style>
+</head>
+<body>
+<div class="track"></div>
+<div class="stage">
+<canvas id="fx"></canvas>
+<svg id="art" role="img" aria-label="Uma rosa vermelha cresce, floresce e deixa cair as pétalas enquanto desces a página" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMax meet">
+<defs id="defs">
+<linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#2a6a4a"/><stop offset="1" stop-color="#5db487"/></linearGradient>
+<linearGradient id="gld" x1="0" x2="1"><stop offset="0" stop-color="#15402e"/><stop offset="1" stop-color="#2f7a55"/></linearGradient>
+<linearGradient id="gv" x1="0" x2="1"><stop offset="0" stop-color="#1b4535"/><stop offset="1" stop-color="#4a9a72"/></linearGradient>
+<radialGradient id="gg"><stop offset="0" stop-color="#ff5a78" stop-opacity=".8"/><stop offset=".4" stop-color="#e0304f" stop-opacity=".3"/><stop offset="1" stop-color="#e0304f" stop-opacity="0"/></radialGradient>
+<linearGradient id="gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a0612" stop-opacity="0"/><stop offset="1" stop-color="#2a0612"/></linearGradient>
+</defs>
+<circle id="glow" cx="510" cy="420" r="400" fill="url(#gg)" opacity="0" style="mix-blend-mode:screen"/>
+<path id="stem" d="M480 1000C455 880 575 710 510 490" fill="none" stroke="url(#gv)" stroke-width="13" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+<path id="stem2" d="M476 1000C451 880 571 710 506 490" fill="none" stroke="#7fc79f" stroke-opacity=".35" stroke-width="3" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+<g id="thorns"></g>
+<g id="leaves"></g>
+<g id="flower"></g>
+</svg>
+<p class="end" id="end">Eu te amo amor</p>
+</div>
+<script>
+const NS='http://www.w3.org/2000/svg',$=s=>document.querySelector(s);
+const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),lerp=(a,b,t)=>a+(b-a)*t,ease=t=>t*t*(3-2*t);
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let seed=11;const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const mk=(tag,at,par)=>{const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);par&&par.appendChild(e);return e};
+const svg=$('#art'),stem=$('#stem'),stem2=$('#stem2'),L=stem.getTotalLength(),flower=$('#flower'),glow=$('#glow'),defs=$('#defs');
+
+// petal colours: one gradient per ring, lighter for the outer face, darker for petals at the back
+const hx=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),css=c=>'#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+const grad=(id,a,b)=>{const g=mk('linearGradient',{id,x1:0,y1:1,x2:0,y2:0},defs);mk('stop',{offset:0,'stop-color':css(a)},g);mk('stop',{offset:1,'stop-color':css(b)},g)};
+for(let k=0;k<6;k++){const t=k/5,tip=mix(hx('#b0122c'),hx('#ff6f86'),t),base=mix(hx('#4a0816'),hx('#951630'),t);
+  grad('f'+k,base,tip);grad('b'+k,mix(base,[18,4,10],.35),mix(tip,[40,5,20],.3));}
+
+// leaves: two-tone, veined, unfurl as the stem passes them
+const SD=.4,inv=y=>{let a=0,b=1;for(let i=0;i<20;i++){const m=(a+b)/2;(m*m*(3-2*m)<y?a=m:b=m)}return a};
+const LP=(()=>{const n=36,Ll=150,Wm=40,mid=[],up=[],lo=[];
+  for(let i=0;i<=n;i++){const t=i/n,w=Wm*Math.pow(Math.sin(Math.PI*Math.pow(t,.8)),.85)*(1+.1*((t*13)%1)*Math.min(1,t*6)),y=-8*t-16*t*t;
+    mid.push([t*Ll,y]);up.push([t*Ll,y-w]);lo.push([t*Ll,y+w*.9]);}
+  const P=a=>a.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(''),back='L'+P(mid.slice().reverse()).slice(1)+'Z';
+  let v=['',''];
+  for(let i=3;i<n-4;i+=4){const m=mid[i];[up,lo].forEach((e,s)=>{const q=e[i+4],r=mid[i+4];v[s]+=`M${m[0].toFixed(1)} ${m[1].toFixed(1)}L${(r[0]+(q[0]-r[0])*.8).toFixed(1)} ${(r[1]+(q[1]-r[1])*.8).toFixed(1)}`;});}
+  return {up:P(up)+back,lo:P(lo)+back,mid:P(mid),vein:v[0]+v[1]};})();
+const leaves=[{f:.20,s:1,z:1.05,pl:18},{f:.40,s:-1,z:1.3,pl:28},{f:.60,s:1,z:1.1,pl:18}].map(d=>{
+  const p=stem.getPointAtLength(d.f*L),g=mk('g',{},$('#leaves'));
+  const pet=mk('path',{d:'M0 0L'+d.pl+' 0',stroke:'#2f7a55','stroke-width':4,'stroke-linecap':'round'},g),b=mk('g',{},g);
+  mk('path',{d:LP.up,fill:'url(#gl)'},b);
+  mk('path',{d:LP.lo,fill:'url(#gld)'},b);
+  mk('path',{d:LP.up,fill:'none',stroke:'#c8f0d6','stroke-opacity':.3,'stroke-width':1},b);
+  mk('path',{d:LP.vein,stroke:'#b9e6c9','stroke-opacity':.35,'stroke-width':1.2,fill:'none','stroke-linecap':'round'},b);
+  mk('path',{d:LP.mid,stroke:'#d6f2e1','stroke-opacity':.55,'stroke-width':2,fill:'none','stroke-linecap':'round'},b);
+  return {...d,p0:SD*inv(d.f)+.005,x:p.x,y:p.y,g,pet,b};});
+// just two small thorns
+const thorns=[{f:.17,s:1},{f:.45,s:-1}].map(d=>{const p=stem.getPointAtLength(d.f*L);
+  return {...d,x:p.x,y:p.y,el:mk('path',{d:'M0 -4Q12 -3 16 9Q6 3 0 5Z',fill:'#8a2233'},$('#thorns'))};});
+
+// the flower is built from 3D petals that get projected every frame
+const U=150,R=Math.PI/180;
+const RN=[3,4,5,6,7,8],RB=[.03,.09,.16,.24,.33,.42],RL=[.55,.68,.82,.95,1.06,1.14],RW=[.55,.6,.62,.64,.66,.68],RP=[10,24,38,52,66,78],RH=[.12,.09,.06,.04,.02,0];
+const hip=mk('path',{d:'M-28 -6C-28 -18 28 -18 28 -6C44 24 30 56 0 70C-30 56 -44 24 -28 -6Z',fill:'url(#gl)'},flower);
+const IT=[];
+for(let k=0;k<6;k++)for(let j=0;j<RN[k];j++)IT.push({k,sep:0,th0:j*2*Math.PI/RN[k]+k*2.4+rnd()*.3,rb:RB[k]*U,hb:RH[k]*U,Lp:RL[k]*U,Wp:RL[k]*RW[k]*U,pO:RP[k]*R,
+  fall:k>=4,d:rnd()*.4,dr:(rnd()-.5)*360,spin:(rnd()-.5)*720,ph:rnd()*6.28,gy:960+rnd()*28,
+  el:mk('path',{stroke:'#ffa0b4','stroke-opacity':.3,'stroke-width':1.2},flower)});
+for(let i=0;i<5;i++){const g=mk('g',{},flower),el=mk('path',{fill:'url(#gl)',stroke:'#c8f0d6','stroke-opacity':.14,'stroke-width':.8},g),sh=mk('path',{fill:'url(#gld)','fill-opacity':.28},g),vn=mk('path',{fill:'none',stroke:'#b9e6c9','stroke-opacity':.16,'stroke-width':.8,'stroke-linecap':'round'},g),mid=mk('path',{fill:'none',stroke:'#c4ead2','stroke-opacity':.26,'stroke-width':1.2,'stroke-linecap':'round'},g);IT.push({g,sh,vn,mid,el,k:0,sep:1,th0:i*2*Math.PI/5+.3,rb:.12*U,hb:.03*U,L0:.72*U,W0:.14*U,Lp:0,Wp:0,pO:150*R,fall:0});}
+  
+
+const N=24;
+function shape(it,o,spin,e,f,A,ty){
+  if(it.sep){const sc=lerp(.04,1,o);it.Lp=it.L0*sc;it.Wp=it.W0*sc;it.g.style.display=o>0?'':'none';}
+  const th=it.th0+spin,sT=Math.sin(th),cT=Math.cos(th),phi=lerp(it.sep?1.9:-Math.atan(it.rb/(it.Lp*.92)),it.pO,o),sP=Math.sin(phi),cP=Math.cos(phi);
+  const kap=it.sep?.3:lerp(.9,.35,o),fl=it.sep?o*.1:o*(.08+.06*it.k);
+  const lx=sP*sT,ly=cP,lz=sP*cT,tx=cT,tz=-sT,nx=cP*sT,ny=-sP,nz=cP*cT,bx=it.rb*sT,bz=it.rb*cT,ce=Math.cos(e),se=Math.sin(e);
+  let d='',sx0=0,sy0=0;
+  for(let i=0;i<N;i++){
+    const a=i/N*2*Math.PI,ca=Math.cos(a),u=it.Wp*Math.sin(a),uu=u/it.Wp;
+    const v=.5-.5*ca+.05*Math.cos(uu*4)*Math.max(0,-ca),b=-kap*uu*uu*it.Wp*.5+fl*v*v*it.Lp;
+    const X=bx+lx*v*it.Lp+tx*u+nx*b,Y=it.hb+ly*v*it.Lp+ny*b,Z=bz+lz*v*it.Lp+tz*u+nz*b;
+    const px=X,py=-Y*ce+Z*se;sx0+=px;sy0+=py;d+=(i?'L':'M')+px.toFixed(1)+' '+py.toFixed(1);
+  }
+  const cx=sx0/N,cy=sy0/N,cz=bz+lz*.5*it.Lp;
+  it.key=cz-(it.sep?.3*U:0);
+  it.el.setAttribute('d',d+'Z');
+  if(it.sep&&o>0){const W=it.Wp,Q=(u,v)=>{const uu=u/W,b=-kap*uu*uu*W*.5+fl*v*v*it.Lp,X=bx+lx*v*it.Lp+tx*u+nx*b,Y=it.hb+ly*v*it.Lp+ny*b,Z=bz+lz*v*it.Lp+tz*u+nz*b;return X.toFixed(1)+' '+(-Y*ce+Z*se).toFixed(1)};
+    let m='M'+Q(0,0),vn='',sh='M'+Q(0,1);
+    for(let i=1;i<=8;i++)m+='L'+Q(0,i/8*.96);
+    for(let i=1;i<=N;i++){const a=Math.PI+i/N*Math.PI;sh+='L'+Q(W*Math.sin(a),.5-.5*Math.cos(a));}
+    for(let i=1;i<7;i++){const v=i/8,v2=Math.min(.95,v+.16),w=W*.85*Math.sqrt(Math.max(0,1-Math.pow(2*v2-1,2)));vn+=`M${Q(0,v)}L${Q(w,v2)}M${Q(0,v)}L${Q(-w,v2)}`;}
+    it.mid.setAttribute('d',m);it.vn.setAttribute('d',vn);it.sh.setAttribute('d',sh+'Z');}
+  if(!it.sep)it.el.setAttribute('fill',`url(#${cz<0?'b':'f'}${it.k})`);
+  let tr='';
+  if(it.fall&&f>0){const ft=clamp((f-it.d)/.55);
+    if(ft>0){const wcy=ty+cx*Math.sin(A)+cy*Math.cos(A),wy=(it.gy-wcy)*Math.pow(ft,1.8),wx=it.dr*ft+Math.sin(ft*9+it.ph)*35*Math.sin(ft*Math.PI),dx=wx*Math.cos(A)+wy*Math.sin(A),dy=wy*Math.cos(A)-wx*Math.sin(A),fw=.55+.45*Math.abs(Math.cos(ft*8+it.ph));
+      tr=`translate(${dx} ${dy}) rotate(${it.spin*ft} ${cx} ${cy}) translate(${cx} ${cy}) scale(${fw} 1) translate(${-cx} ${-cy})`;it.key+=1000*ft;}}
+  it.el.setAttribute('transform',tr);
+}
+
+// floating particles
+const cv=$('#fx'),cx=cv.getContext('2d');let W,H;
+const P=Array.from({length:90},()=>({x:Math.random(),y:Math.random(),r:.6+Math.random()*2.2,v:.15+Math.random()*.5,ph:Math.random()*6.28,s:.3+Math.random()*.7}));
+function resize(){const d=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);
+  svg.setAttribute('preserveAspectRatio',W/H<.8?'xMidYMax slice':'xMidYMax meet');}
+function particles(t,g){
+  cx.clearRect(0,0,W,H);cx.globalCompositeOperation='lighter';
+  for(const q of P){
+    if(!reduce){q.y-=q.v*.0004*(1+g*1.5);if(q.y<-.05){q.y=1.05;q.x=Math.random();}}
+    const x=(q.x+Math.sin(t*.0005*q.s+q.ph)*.02)*W,y=q.y*H,a=(.25+.75*g)*(.4+.6*Math.sin(t*.001*q.s+q.ph)**2),r=q.r*(1+g*.6)*5;
+    const gr=cx.createRadialGradient(x,y,0,x,y,r);
+    gr.addColorStop(0,`rgba(255,120,145,${a})`);gr.addColorStop(.2,`rgba(224,48,79,${a*.4})`);gr.addColorStop(1,'rgba(224,48,79,0)');
+    cx.fillStyle=gr;cx.beginPath();cx.arc(x,y,r,0,6.283);cx.fill();
+  }}
+
+function render(p,t){
+  const stemT=ease(clamp(p/SD)),bud=ease(clamp((p-.3)/.2)),bloom=clamp((p-.5)/.3),f=clamp((p-.8)/.19);
+  stem.setAttribute('stroke-dashoffset',1-stemT);stem2.setAttribute('stroke-dashoffset',1-stemT);
+  leaves.forEach((l,i)=>{const lt=ease(clamp((p-l.p0)/.12)),pg=lt,e=lt,sw=Math.sin(t*.0009+i*1.7)*2,ang=lerp(84,30,lt)+sw;
+    l.g.style.visibility=lt>0?'visible':'hidden';
+    l.g.setAttribute('transform',`translate(${l.x} ${l.y}) scale(${l.s} 1) rotate(${-ang})`);
+    l.pet.setAttribute('transform',`scale(${pg} 1)`);
+    l.b.setAttribute('transform',`translate(${l.pl*pg} 0) scale(${lerp(.06,1,e)*l.z} ${lerp(.06,1,Math.pow(e,1.25))*l.z})`);});
+  thorns.forEach(h=>{const ht=ease(clamp((stemT-h.f)/.08));
+    h.el.setAttribute('transform',`translate(${h.x+h.s*5} ${h.y}) scale(${h.s*ht} ${ht})`);});
+
+  const open=ease(bloom),gs=.5*bud+.5*open,e=lerp(.2,.52,open),spin=lerp(-.5,.7,p);
+  const sl=clamp(stemT,.002,1)*L,tp=stem.getPointAtLength(sl),tq=stem.getPointAtLength(Math.max(0,sl-4)),A=Math.atan2(tp.x-tq.x,-(tp.y-tq.y))+Math.sin(t*.0008)*.02;
+  flower.setAttribute('transform',`translate(${tp.x} ${tp.y}) rotate(${A/R}) scale(${gs})`);
+  for(const it of IT){const o=it.sep?ease(clamp((bloom-.3)/.7)):ease(clamp((bloom-(5-it.k)*.09)/.5));shape(it,o,spin,e,f,A,tp.y);}
+  IT.sort((a,b)=>a.key-b.key).forEach(it=>flower.appendChild(it.g||it.el));
+
+  const g=ease(clamp((p-.32)/.5));
+  glow.setAttribute('r',150+300*g);glow.setAttribute('opacity',g*(.8+.2*Math.sin(t*.002)));
+  const en=clamp((p-.9)/.08);$('#end').style.opacity=en;$('#end').style.transform=`translateY(${(1-en)*12}px)`;
+  particles(t,g);
+}
+
+let cur=0;
+function loop(t){
+  const max=document.documentElement.scrollHeight-innerHeight,target=max>0?clamp(scrollY/max):0;
+  cur=reduce?target:cur+(target-cur)*.09;
+  render(cur,t);requestAnimationFrame(loop);
+}
+addEventListener('resize',resize);resize();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
